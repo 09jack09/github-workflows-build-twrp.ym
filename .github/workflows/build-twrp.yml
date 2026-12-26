@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: Free disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/boost
           sudo apt-get clean
           df -h
 
@@ -41,13 +41,16 @@ jobs:
           sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
           sudo chmod a+rx /usr/local/bin/repo
 
-      - name: Set up swap (16 GB)
+      - name: Set up swap
         run: |
-          sudo fallocate -l 16G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
           free -h
+          sudo rm -f /swapfile_twrp
+          sudo fallocate -l 8G /swapfile_twrp
+          sudo chmod 600 /swapfile_twrp
+          sudo mkswap /swapfile_twrp
+          sudo swapon /swapfile_twrp
+          free -h
+          df -h
 
       - name: Checkout repository
         uses: actions/checkout@v4
