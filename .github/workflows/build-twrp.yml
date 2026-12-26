@@ -55,6 +55,7 @@ jobs:
           sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
           sudo chmod a+rx /usr/local/bin/repo
           mkdir -p "${{ github.workspace }}/tmp"
+          sudo ln -sfn "${{ github.workspace }}/tmp" /t
           free -h
           df -h
 
@@ -65,7 +66,7 @@ jobs:
 
       - name: Initialize and sync TWRP 12.1 minimal manifest
         run: |
-          export TMPDIR="${{ github.workspace }}/tmp"
+          export TMPDIR=/t
           mkdir -p "${{ github.workspace }}/twrp"
           cd "${{ github.workspace }}/twrp"
           git config --global user.name "GitHub Actions"
@@ -98,7 +99,7 @@ jobs:
 
       - name: Build TWRP vendor_boot.img
         run: |
-          export TMPDIR="${{ github.workspace }}/tmp"
+          export TMPDIR=/t
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
           cd "${{ github.workspace }}/twrp"
