@@ -22,15 +22,23 @@ jobs:
     timeout-minutes: 180
 
     steps:
+      - name: Extra pre-cleanup
+        run: |
+          sudo rm -rf /usr/share/swift /usr/local/share/boost /usr/local/share/powershell /usr/lib/google-cloud-sdk /usr/lib/firefox /opt/google/chrome || true
+          sudo apt-get clean
+          df -h
+
       - name: Maximize build space
         uses: easimon/maximize-build-space@master
         with:
-          root-reserve-mb: 8192
-          swap-size-mb: 8192
+          root-reserve-mb: 4096
+          temp-reserve-mb: 512
+          swap-size-mb: 6144
           remove-dotnet: 'true'
           remove-android: 'true'
           remove-haskell: 'true'
           remove-codeql: 'true'
+          remove-docker-images: 'true'
 
       - name: Install build dependencies
         run: |
@@ -43,8 +51,10 @@ jobs:
             rsync schedtool squashfs-tools xsltproc zip unzip zlib1g-dev \
             python3 python-is-python3 cpio
           sudo apt-get clean
+          sudo rm -rf /var/lib/apt/lists/*
           sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
           sudo chmod a+rx /usr/local/bin/repo
+          mkdir -p "${{ github.workspace }}/tmp"
           free -h
           df -h
 
@@ -55,12 +65,17 @@ jobs:
 
       - name: Initialize and sync TWRP 12.1 minimal manifest
         run: |
+          export TMPDIR="${{ github.workspace }}/tmp"
           mkdir -p "${{ github.workspace }}/twrp"
           cd "${{ github.workspace }}/twrp"
           git config --global user.name "GitHub Actions"
           git config --global user.email "actions@github.com"
           repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-12.1
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
+          echo "=== Disk usage after sync ==="
+          df -h
+          echo "Removing .repo to free space before compilation..."
+          rm -rf .repo
           df -h
 
       - name: Copy device tree into TWRP source
@@ -75,6 +90,7 @@ jobs:
           else
             cp -r "${{ github.workspace }}/repo_root/"* "$DEST/"
           fi
+          rm -rf "${{ github.workspace }}/repo_root"
           chmod +x "$DEST/vendorsetup.sh"
           chmod +x "$DEST/recovery/root/system/bin/load_modules.sh"
           ls -la "$DEST/"
@@ -82,12 +98,14 @@ jobs:
 
       - name: Build TWRP vendor_boot.img
         run: |
-          cd "${{ github.workspace }}/twrp"
+          export TMPDIR="${{ github.workspace }}/tmp"
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
+          cd "${{ github.workspace }}/twrp"
           source build/envsetup.sh
           lunch ${{ inputs.lunch_combo }}
           mka ${{ inputs.build_target }} -j$(nproc --all)
+          df -h
 
       - name: Check output image size
         run: |
